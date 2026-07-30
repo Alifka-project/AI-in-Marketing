@@ -1,0 +1,154 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /**
+   * CasaVida design tokens.
+   *
+   * Brand hexes converted to HSL triplets so shadcn/ui primitives and bespoke
+   * components share one source of truth:
+   *
+   *   Navy      #123047   Teal   #1C7C7D   Blue    #2E74B5
+   *   Dark blue #1F4D78   Gold   #D9A441   Surface #F4F6F9
+   *   Ink       #22313F   Muted  #6D7A86
+   *   Success   #2E8B72   Risk   #C65353
+   */
+  :root {
+    --background: 216 29% 97%;
+    --foreground: 209 30% 19%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 209 30% 19%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 209 30% 19%;
+
+    --primary: 206 60% 17%;
+    --primary-foreground: 216 29% 97%;
+
+    --secondary: 209 20% 94%;
+    --secondary-foreground: 206 60% 17%;
+
+    --muted: 209 20% 95%;
+    --muted-foreground: 209 10% 48%;
+
+    --accent: 181 63% 30%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 50% 55%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 209 18% 88%;
+    --input: 209 18% 86%;
+    --ring: 209 59% 45%;
+
+    --radius: 0.625rem;
+  }
+
+  /**
+   * The platform ships light-first by design — an executive analytics surface
+   * intended for boardrooms and projectors. These tokens keep the interface
+   * legible if a viewer's OS forces a dark rendering, without pretending to be
+   * a fully designed dark theme.
+   */
+  .dark {
+    --background: 206 40% 10%;
+    --foreground: 216 29% 94%;
+    --card: 206 38% 13%;
+    --card-foreground: 216 29% 94%;
+    --popover: 206 38% 13%;
+    --popover-foreground: 216 29% 94%;
+    --primary: 216 29% 94%;
+    --primary-foreground: 206 60% 17%;
+    --secondary: 206 30% 20%;
+    --secondary-foreground: 216 29% 94%;
+    --muted: 206 30% 18%;
+    --muted-foreground: 209 12% 68%;
+    --accent: 181 50% 38%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 55% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 206 25% 24%;
+    --input: 206 25% 26%;
+    --ring: 209 59% 55%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    /* Nothing on this platform should ever scroll the page sideways. */
+    overflow-x: hidden;
+  }
+
+  /* Tabular figures keep currency columns aligned across rows. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Visible, consistent focus for keyboard users on every interactive element. */
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+
+  /* Respect a user's reduced-motion preference across the whole application. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* Skip link — first tab stop on every page. */
+  .skip-link {
+    @apply sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100]
+           focus:rounded-md focus:bg-brand-navy focus:px-4 focus:py-2 focus:text-sm
+           focus:font-medium focus:text-white;
+  }
+
+  /* Any wide element (table, chart, code block) scrolls inside its own box. */
+  .scroll-x {
+    @apply w-full overflow-x-auto;
+    scrollbar-width: thin;
+  }
+
+  .card-surface {
+    @apply rounded-xl border border-border bg-card shadow-card;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .text-pretty {
+    text-wrap: pretty;
+  }
+}
+
+/* Recharts overrides: remove the default focus rectangle on chart surfaces and
+   keep tooltip typography consistent with the rest of the interface. */
+.recharts-wrapper:focus,
+.recharts-surface:focus {
+  outline: none;
+}
+
+.recharts-cartesian-axis-tick-value,
+.recharts-legend-item-text {
+  font-size: 0.75rem;
+}
