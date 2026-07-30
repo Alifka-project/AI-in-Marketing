@@ -335,28 +335,33 @@ fast.
 
 ## Pushing to GitHub
 
-The working tree is already a git repository with an initial commit. To push it to your
-own remote:
+This project already lives at
+[`Alifka-project/AI-in-Marketing`](https://github.com/Alifka-project/AI-in-Marketing) on the
+`main` branch. If you cloned it, `origin` is set up and you can push straight away:
 
 ```bash
-git remote add origin https://github.com/Alifka-project/AI-in-Marketing.git
+git add -A && git commit -m "Describe the change" && git push
+```
+
+To publish it to a **different** repository instead, point `origin` at your own remote:
+
+```bash
+git remote set-url origin https://github.com/<your-user>/<your-repo>.git
 ```
 
 ```bash
 git branch -M main && git push -u origin main
 ```
 
-If the remote already has commits and you want to replace them:
+Starting from a bare copy with no git history at all:
 
 ```bash
-git push -u origin main --force
+git init && git add -A && git commit -m "Initial commit"
 ```
 
-For subsequent changes:
-
-```bash
-git add -A && git commit -m "Describe the change" && git push
-```
+Every push runs the CI workflow in
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) — lint, typecheck, tests and a
+production build, on Node 20 and Node 22.
 
 ---
 
