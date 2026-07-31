@@ -25,6 +25,12 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, '.'),
+      // `server-only` throws on import outside a React Server Component, which
+      // is exactly the guard that keeps API keys out of the client bundle — so
+      // it stays in the source. Point it at the package's own no-op here so the
+      // provider's pure request-shape logic can be unit tested. The real guard
+      // is unaffected in `next build`.
+      'server-only': path.resolve(__dirname, 'node_modules/server-only/empty.js'),
     },
   },
 });

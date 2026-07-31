@@ -141,7 +141,7 @@ complete deterministic dataset and a fully offline content engine.
 | `npm start`         | Serve the production build (run `build` first).                      |
 | `npm run lint`      | ESLint 9 flat config across the whole project.                       |
 | `npm run typecheck` | TypeScript in strict mode, no emit.                                  |
-| `npm test`          | Vitest — 160 unit and component tests.                               |
+| `npm test`          | Vitest — 173 unit and component tests.                               |
 | `npm run test:watch`| Vitest in watch mode.                                                |
 | `npm run verify`    | Lint, typecheck, test and build in sequence — what CI runs.          |
 
@@ -238,7 +238,7 @@ out of the browser.
 │   ├── filters.ts               URL search-param filter parsing
 │   ├── format.ts                Locale-pinned currency, percent and date formatting
 │   └── utils.ts                 `cn` class merger
-├── tests/                       160 unit and component tests
+├── tests/                       173 unit and component tests
 ├── types/                       Shared domain model
 ├── public/screenshots/          Screenshot drop zone
 └── .github/workflows/ci.yml     Lint, typecheck, test, build on Node 20 and 22
@@ -301,7 +301,7 @@ local synthetic data and a deterministic content engine. Copy
 | ------------------- | -------------- | --------------------------------------------------------------------------------------- |
 | `OPENAI_API_KEY`    | *(unset)*      | When set, `/api/genai/draft` calls the OpenAI Chat Completions API server-side. Takes priority over Anthropic. |
 | `ANTHROPIC_API_KEY` | *(unset)*      | Used only when `OPENAI_API_KEY` is empty.                                                |
-| `CASAVIDA_AI_MODEL` | provider default | Model id. Defaults to `gpt-4o-mini` (OpenAI) or `claude-sonnet-5` (Anthropic).         |
+| `CASAVIDA_AI_MODEL` | provider default | Model id. Defaults to `gpt-4o-mini` (OpenAI) or `claude-sonnet-5` (Anthropic). Any OpenAI chat model works — see below. |
 | `CASAVIDA_AI_MODE`  | `auto`         | Set to `template` to force the deterministic engine even when a key is present — useful for reproducible classroom demos. |
 
 The provider is selected automatically: **OpenAI → Anthropic → template**. The adapter
@@ -316,6 +316,26 @@ approved fact on its own merits, and the same nine prohibited-claim categories a
 > read only in `lib/ai/provider.ts`, which imports `server-only` — the build fails if that
 > module is ever pulled into a client bundle, which is what keeps keys out of the browser.
 > If a key has ever been pasted into a chat, an issue, or a commit, rotate it immediately.
+
+### Choosing an OpenAI model
+
+Any OpenAI chat model works. The adapter sends the correct parameter shape for the model
+generation automatically: the **GPT-5 family and o-series** require
+`max_completion_tokens` and reject a custom `temperature`, while **GPT-4.x** uses
+`max_tokens`. Sending the wrong shape returns a 400 that would otherwise be swallowed into
+a silent template fallback — the studio would report a model as configured and never
+actually use it. If a future model changes conventions again, the adapter adapts from the
+API's own error response instead of degrading.
+
+| `CASAVIDA_AI_MODEL` | Notes |
+| ------------------- | ----- |
+| `gpt-5.4-mini`      | Fast, inexpensive, good quality. A sensible default. |
+| `gpt-5.5`           | Strongest general model; slower and more costly per draft. |
+| `gpt-4o-mini`       | Cheapest; older generation. |
+
+Note that `gpt-4.5` is not a valid value — that was a short-lived preview OpenAI retired in
+favour of GPT-4.1. Run `curl https://api.openai.com/v1/models -H "Authorization: Bearer $OPENAI_API_KEY"`
+to list what your own account can reach.
 
 ### A limitation worth knowing about
 
@@ -333,7 +353,7 @@ the more dangerous failure, so the platform refuses to report one.
 npm test
 ```
 
-160 tests across eight suites:
+173 tests across nine suites:
 
 | Suite                       | Covers                                                                                  |
 | --------------------------- | --------------------------------------------------------------------------------------- |
