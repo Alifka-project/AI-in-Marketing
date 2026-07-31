@@ -3,6 +3,7 @@ import {
   AlertOctagon,
   AlertTriangle,
   ArrowRight,
+  ChevronDown,
   Database,
   Info,
   Layers,
@@ -28,29 +29,34 @@ const CATEGORY_ICONS: Record<DashboardAlert['category'], typeof Megaphone> = {
 
 const SEVERITY_STYLES: Record<
   DashboardAlert['severity'],
-  { border: string; badge: 'risk' | 'warning' | 'info'; icon: typeof AlertTriangle; label: string }
+  { border: string; badge: 'risk' | 'warning' | 'info'; icon: typeof AlertTriangle; tint: string }
 > = {
   critical: {
     border: 'border-l-brand-risk',
     badge: 'risk',
     icon: AlertOctagon,
-    label: 'Critical',
+    tint: 'text-brand-risk',
   },
   warning: {
     border: 'border-l-brand-gold',
     badge: 'warning',
     icon: AlertTriangle,
-    label: 'Warning',
+    tint: 'text-brand-gold',
   },
-  info: { border: 'border-l-brand-blue', badge: 'info', icon: Info, label: 'For information' },
+  info: { border: 'border-l-brand-blue', badge: 'info', icon: Info, tint: 'text-brand-blue' },
 };
 
 /**
  * Alert panel.
  *
- * Every alert carries a named owner and a recommended response. An alert
- * without an owner is decoration — it tells a manager something is wrong and
- * gives them nowhere to go with it.
+ * Every alert carries a named owner and a recommended response — an alert
+ * without an owner is decoration.
+ *
+ * Detail and response sit inside a native `<details>` disclosure. Rendering all
+ * five alerts expanded made this column roughly three times the height of the
+ * management brief beside it, which left a large empty gap in the brief card
+ * and buried everything below the fold. Critical alerts open by default, and
+ * `<details>` keeps it keyboard-accessible with no JavaScript.
  */
 export function AlertPanel({ alerts }: { alerts: DashboardAlert[] }) {
   const critical = alerts.filter((alert) => alert.severity === 'critical').length;
@@ -66,7 +72,7 @@ export function AlertPanel({ alerts }: { alerts: DashboardAlert[] }) {
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-2.5">
         {alerts.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border py-8 text-center">
             <p className="text-sm font-medium text-brand-navy">No open alerts</p>
@@ -81,54 +87,66 @@ export function AlertPanel({ alerts }: { alerts: DashboardAlert[] }) {
             const SeverityIcon = severity.icon;
 
             return (
-              <article
+              <details
                 key={alert.id}
+                open={alert.severity === 'critical'}
                 className={cn(
-                  'rounded-lg border border-border border-l-[3px] bg-card p-3.5 transition-colors hover:bg-muted/40',
+                  'group rounded-lg border border-border border-l-[3px] bg-card',
                   severity.border,
                 )}
               >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <h3 className="flex min-w-0 items-start gap-2 text-sm font-semibold text-brand-navy">
-                    <SeverityIcon
-                      className={cn(
-                        'mt-0.5 h-4 w-4 shrink-0',
-                        alert.severity === 'critical'
-                          ? 'text-brand-risk'
-                          : alert.severity === 'warning'
-                            ? 'text-brand-gold'
-                            : 'text-brand-blue',
-                      )}
-                      aria-hidden="true"
-                    />
-                    <span className="text-pretty">{alert.title}</span>
-                  </h3>
-                  <Badge variant={severity.badge} className="shrink-0">
-                    <CategoryIcon className="h-3 w-3" aria-hidden="true" />
-                    {ALERT_CATEGORY_LABELS[alert.category]}
-                  </Badge>
-                </div>
-
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground text-pretty">
-                  {alert.detail}
-                </p>
-
-                <p className="mt-2 flex items-start gap-1.5 rounded-md bg-muted/60 p-2 text-xs leading-relaxed text-foreground/90">
-                  <ArrowRight
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-teal"
+                <summary
+                  className={cn(
+                    'flex cursor-pointer list-none items-start gap-2 p-3 transition-colors hover:bg-muted/40',
+                    'rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    '[&::-webkit-details-marker]:hidden',
+                  )}
+                >
+                  <SeverityIcon
+                    className={cn('mt-0.5 h-4 w-4 shrink-0', severity.tint)}
                     aria-hidden="true"
                   />
-                  <span>
-                    <span className="font-medium">Recommended response: </span>
-                    {alert.recommendedResponse}
-                  </span>
-                </p>
 
-                <p className="mt-2 text-[11px] text-muted-foreground">
-                  <span className="font-medium text-foreground/70">Owner:</span> {alert.owner} ·
-                  Raised {formatDateTime(alert.raisedAt)}
-                </p>
-              </article>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold leading-snug text-brand-navy text-pretty">
+                      {alert.title}
+                    </span>
+                    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <Badge variant={severity.badge}>
+                        <CategoryIcon className="h-3 w-3" aria-hidden="true" />
+                        {ALERT_CATEGORY_LABELS[alert.category]}
+                      </Badge>
+                      <span className="text-[11px] text-muted-foreground">{alert.owner}</span>
+                    </span>
+                  </span>
+
+                  <ChevronDown
+                    className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                    aria-hidden="true"
+                  />
+                </summary>
+
+                <div className="space-y-2 border-t border-border px-3 pb-3 pt-2.5">
+                  <p className="text-sm leading-relaxed text-muted-foreground text-pretty">
+                    {alert.detail}
+                  </p>
+
+                  <p className="flex items-start gap-1.5 rounded-md bg-muted/60 p-2 text-xs leading-relaxed text-foreground/90">
+                    <ArrowRight
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-teal"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      <span className="font-medium">Recommended response: </span>
+                      {alert.recommendedResponse}
+                    </span>
+                  </p>
+
+                  <p className="text-[11px] text-muted-foreground">
+                    Raised {formatDateTime(alert.raisedAt)}
+                  </p>
+                </div>
+              </details>
             );
           })
         )}

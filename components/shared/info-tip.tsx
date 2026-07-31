@@ -15,9 +15,12 @@ interface InfoTipProps {
 /**
  * Keyboard-reachable definition tooltip.
  *
- * Rendered as a real button so it is focusable and announced, and the text is
- * duplicated into an `sr-only` block: a hover tooltip alone leaves screen-reader
- * and touch users without the explanation.
+ * The icon reads at 14px, but the button itself is a 24x24 target with a
+ * negative margin so it does not disturb surrounding layout. A 14px hit area
+ * fails WCAG 2.5.8 (minimum target size) and is genuinely hard to hit on touch.
+ *
+ * The explanation is also duplicated into an `sr-only` span: a hover tooltip
+ * alone leaves screen-reader and touch users without the definition.
  */
 export function InfoTip({ content, label, className }: InfoTipProps) {
   return (
@@ -26,7 +29,9 @@ export function InfoTip({ content, label, className }: InfoTipProps) {
         <button
           type="button"
           className={cn(
-            'inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-muted-foreground/70 transition-colors hover:text-brand-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
+            'inline-flex h-6 w-6 shrink-0 -my-1 items-center justify-center rounded-full',
+            'text-muted-foreground/70 transition-colors hover:bg-muted hover:text-brand-blue',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
             className,
           )}
           aria-label={`What is ${label}?`}

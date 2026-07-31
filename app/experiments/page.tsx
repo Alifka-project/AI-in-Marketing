@@ -5,6 +5,7 @@ import { PageBody, PageHeader } from '@/components/layout/page-header';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { SyntheticNotice } from '@/components/shared/synthetic-badge';
+import { FormulaBlock } from '@/components/shared/formula-block';
 import { EXPERIMENTS } from '@/data/experiments';
 import {
   MIN_DECISION_SAMPLE,
@@ -57,12 +58,10 @@ export default async function ExperimentsPage({
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <div className="scroll-x">
-                <code className="inline-block whitespace-nowrap rounded-md bg-brand-navy px-4 py-2.5 font-mono text-xs text-white sm:text-sm">
-                  Incremental ROMI = (incremental gross margin − campaign and service cost) ÷
-                  campaign and service cost
-                </code>
-              </div>
+              <FormulaBlock>
+                Incremental ROMI = (incremental gross margin − campaign and service cost) ÷
+                campaign and service cost
+              </FormulaBlock>
 
               <ol className="space-y-2 text-sm leading-relaxed text-muted-foreground">
                 <li className="flex gap-2">

@@ -82,7 +82,11 @@ export function ManagementBriefPanel({ brief }: { brief: ManagementBrief }) {
         <Block icon={AlertCircle} title="Why it matters" items={brief.whyItMatters} />
         <Block icon={Lightbulb} title="Recommended action" items={brief.recommendedAction} />
 
-        <section className="mt-auto rounded-lg border border-brand-blue/25 bg-brand-blue/5 p-3">
+        {/* Not `mt-auto`: when the column beside this one is taller, pinning
+            this block to the bottom opened a large gap in the middle of the
+            card. Trailing whitespace below the content reads as intentional;
+            a hole in the middle does not. */}
+        <section className="rounded-lg border border-brand-blue/25 bg-brand-blue/5 p-3">
           <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-brand-darkblue">
             <UserCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             Human decision required

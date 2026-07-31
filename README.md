@@ -51,7 +51,7 @@ Eight routes, each answering a different management question.
 | `/segments`    | **Customer Segmentation**            | Five behavioural segments with full profiles, market splits, CSV export, and an explicit warning that clusters are not eligibility rules. |
 | `/retention`   | **High-Value Retention Workbench**   | A 48-customer queue ranked by contribution value at risk, with score explanations, consent and contact-cap suppression, holdout protection, and a mandatory justification on every decision. |
 | `/portfolio`   | **Initiative Portfolio & Capacity Gate** | Eight initiatives scored on six adjustable weighted criteria, with a hard work-in-progress limit of three and per-team capacity modelling. |
-| `/genai`       | **Governed GenAI Content Studio**    | Trilingual (EN/ES/AR) copy grounded in an approved-fact library, with sentence-level claim tracing, nine categories of prohibited-claim detection, and no publishing capability at all. |
+| `/genai`       | **Governed GenAI Content Studio**    | Trilingual (EN/ES/AR) copy grounded in an approved-fact library, with sentence-level claim tracing, nine categories of prohibited-claim detection, and no publishing capability at all. Runs offline on templates, or against OpenAI/Anthropic when a key is configured. |
 | `/experiments` | **Experiment & Outcome Centre**      | Five experiments with control arms, guardrails, incremental ROMI and a scale / revise / stop workflow that refuses to scale past a breached guardrail. |
 | `/governance`  | **Responsible AI & Risk Register**   | Twelve risks with preventive and detective controls, named owners and review dates, plus six release gates.                          |
 | `/methodology` | **Models, Formulas & Limitations**   | Every metric explained in plain language, with what it does *not* tell you.                                                          |
@@ -141,7 +141,7 @@ complete deterministic dataset and a fully offline content engine.
 | `npm start`         | Serve the production build (run `build` first).                      |
 | `npm run lint`      | ESLint 9 flat config across the whole project.                       |
 | `npm run typecheck` | TypeScript in strict mode, no emit.                                  |
-| `npm test`          | Vitest — 154 unit and component tests.                               |
+| `npm test`          | Vitest — 160 unit and component tests.                               |
 | `npm run test:watch`| Vitest in watch mode.                                                |
 | `npm run verify`    | Lint, typecheck, test and build in sequence — what CI runs.          |
 
@@ -238,7 +238,7 @@ out of the browser.
 │   ├── filters.ts               URL search-param filter parsing
 │   ├── format.ts                Locale-pinned currency, percent and date formatting
 │   └── utils.ts                 `cn` class merger
-├── tests/                       154 unit and component tests
+├── tests/                       160 unit and component tests
 ├── types/                       Shared domain model
 ├── public/screenshots/          Screenshot drop zone
 └── .github/workflows/ci.yml     Lint, typecheck, test, build on Node 20 and 22
@@ -297,15 +297,33 @@ segmentation page says so prominently, and the methodology page explains why.
 local synthetic data and a deterministic content engine. Copy
 [`.env.example`](.env.example) to `.env.local` only if you want the optional AI adapter.
 
-| Variable            | Default          | Effect                                                                                |
-| ------------------- | ---------------- | ------------------------------------------------------------------------------------- |
-| `ANTHROPIC_API_KEY` | *(unset)*        | When set, `/api/genai/draft` calls the Anthropic Messages API server-side instead of using templates. Read only in server code; never sent to the browser. |
-| `CASAVIDA_AI_MODEL` | `claude-sonnet-5`| Model id used by the adapter.                                                          |
-| `CASAVIDA_AI_MODE`  | `auto`           | Set to `template` to force the deterministic engine even when a key is present — useful for reproducible classroom demos. |
+| Variable            | Default        | Effect                                                                                  |
+| ------------------- | -------------- | --------------------------------------------------------------------------------------- |
+| `OPENAI_API_KEY`    | *(unset)*      | When set, `/api/genai/draft` calls the OpenAI Chat Completions API server-side. Takes priority over Anthropic. |
+| `ANTHROPIC_API_KEY` | *(unset)*      | Used only when `OPENAI_API_KEY` is empty.                                                |
+| `CASAVIDA_AI_MODEL` | provider default | Model id. Defaults to `gpt-4o-mini` (OpenAI) or `claude-sonnet-5` (Anthropic).         |
+| `CASAVIDA_AI_MODE`  | `auto`         | Set to `template` to force the deterministic engine even when a key is present — useful for reproducible classroom demos. |
 
-The adapter falls back to the template engine on any error, so a demo never breaks in
-front of an audience. Model output receives **no** grounding exemption: every sentence it
-writes must trace to an approved fact on its own merits.
+The provider is selected automatically: **OpenAI → Anthropic → template**. The adapter
+falls back to the template engine on any error, so a demo never breaks in front of an
+audience, and the fallback reason is shown in the UI rather than hidden.
+
+Model output receives **no** grounding exemption: every sentence it writes must trace to an
+approved fact on its own merits, and the same nine prohibited-claim categories apply.
+
+> [!WARNING]
+> **Never commit an API key.** Keys belong in `.env.local`, which is git-ignored. They are
+> read only in `lib/ai/provider.ts`, which imports `server-only` — the build fails if that
+> module is ever pulled into a client bundle, which is what keeps keys out of the browser.
+> If a key has ever been pasted into a chat, an issue, or a commit, rotate it immediately.
+
+### A limitation worth knowing about
+
+Automated claim tracing works on **English only** — the approved-fact library and the claim
+signals are English. On Spanish or Arabic drafts the factual-grounding check therefore
+**cannot pass automatically**; it is capped at a warning that names the limitation and hands
+verification to the native-speaker reviewer. A silent pass on unchecked Arabic copy would be
+the more dangerous failure, so the platform refuses to report one.
 
 ---
 
@@ -315,7 +333,7 @@ writes must trace to an approved fact on its own merits.
 npm test
 ```
 
-154 tests across eight suites:
+160 tests across eight suites:
 
 | Suite                       | Covers                                                                                  |
 | --------------------------- | --------------------------------------------------------------------------------------- |

@@ -4,6 +4,7 @@ import { Calculator } from 'lucide-react';
 import { PageBody, PageHeader } from '@/components/layout/page-header';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { SyntheticNotice } from '@/components/shared/synthetic-badge';
+import { FormulaBlock } from '@/components/shared/formula-block';
 import { INITIATIVES } from '@/data/initiatives';
 import { PORTFOLIO_CRITERIA, WIP_LIMIT } from '@/lib/analytics/portfolio';
 import { PortfolioClient } from './portfolio-client';
@@ -33,12 +34,10 @@ export default function PortfolioPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="scroll-x">
-              <code className="inline-block whitespace-nowrap rounded-md bg-brand-navy px-4 py-2.5 font-mono text-xs text-white sm:text-sm">
-                Priority score = 0.30 × Business Impact + 0.20 × Growth Alignment + 0.15 × Data
-                Readiness + 0.15 × Feasibility + 0.10 × Learning Speed + 0.10 × Ethical Safety
-              </code>
-            </div>
+            <FormulaBlock>
+              Priority score = 0.30 × Business Impact + 0.20 × Growth Alignment + 0.15 × Data
+              Readiness + 0.15 × Feasibility + 0.10 × Learning Speed + 0.10 × Ethical Safety
+            </FormulaBlock>
 
             <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {PORTFOLIO_CRITERIA.map((criterion) => (

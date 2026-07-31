@@ -238,29 +238,108 @@ function contentTokens(text: string): string[] {
 }
 
 /**
+ * Signals that a sentence asserts something a customer could hold CasaVida to.
+ *
+ * The distinction that matters is *verifiable claim* versus *brand voice*.
+ * "Our Duero oak range carries a ten-year structural guarantee" is a promise
+ * and must trace to evidence. "We believe your home should reflect your style"
+ * is voice — there is nothing to verify, and demanding a citation for it would
+ * bury the real problems in noise.
+ */
+const CLAIM_SIGNALS: Array<{ id: string; pattern: RegExp }> = [
+  // Numbers, measurements and durations: "ten-year", "sixty days", "25,000 hours".
+  {
+    id: 'quantity',
+    pattern:
+      /\b(?:\d[\d,.]*|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|sixty|hundred)[-\s]?(?:year|month|day|hour|cm|mm|kg|litre|liter|%)\w*\b/i,
+  },
+  // Certifications and standards.
+  { id: 'certification', pattern: /\b(?:FSC|OEKO-TEX|ISO|CE|certified|certification|chain-of-custody)\b/i },
+  // Materials and specifications.
+  {
+    id: 'material',
+    pattern:
+      /\b(?:oak|timber|cotton|linen|lacquer|LED|solid wood|recycled|cardboard|polystyrene|solvent|volatile organic)\b/i,
+  },
+  // Commitments: warranties, services, availability of a service.
+  {
+    id: 'commitment',
+    pattern:
+      /\b(?:guarantee|guaranteed|warranty|covered by|includes?|included|free of charge|no additional charge|no extra charge|can be returned|we (?:stock|arrange|offer|provide))\b/i,
+  },
+  // Named product ranges — proper nouns that only mean something on a spec sheet.
+  { id: 'product-range', pattern: /\b(?:Duero|Vega|Alba|Lino Suave)\b/ },
+  // Provenance and manufacturing process. "Handwoven by artisans in the
+  // Pyrenees" is exactly the kind of plausible, checkable, entirely invented
+  // claim this whole mechanism exists to catch.
+  {
+    id: 'provenance',
+    pattern:
+      /\b(?:handwoven|hand-woven|handmade|hand-made|artisan\w*|craft(?:ed|smanship)\b|made in|made from|manufactured|produced in|sourced from|heritage|traditional techniques?|workshop)\b/i,
+  },
+  // Availability and stock, which the content engine never has access to.
+  { id: 'availability', pattern: /\b(?:in stock|available|availability|ships?|delivery within|lead time)\b/i },
+];
+
+export interface SentenceClassification {
+  claimBearing: boolean;
+  /** Which signals fired, for display to a reviewer. */
+  signals: string[];
+}
+
+/**
+ * Does this sentence make a checkable assertion?
+ *
+ * Exported so the studio can explain *why* a line was or was not required to
+ * cite evidence — an unexplained "unsupported claim" flag is not reviewable.
+ */
+export function classifySentence(sentence: string): SentenceClassification {
+  const lower = sentence.toLowerCase();
+
+  // Openers, invitations and sign-offs carry no factual load at all.
+  const structural = [
+    /^(?:hello|hi|dear|good (?:morning|afternoon|evening))\b/,
+    /^(?:explore|discover|browse|see|view|visit|book|find|shop|read|take your time)\b/,
+    /^(?:thank you|thanks)\b/,
+    /^(?:the casavida team|casavida)$/,
+  ];
+  if (structural.some((pattern) => pattern.test(lower))) {
+    return { claimBearing: false, signals: [] };
+  }
+
+  const signals = CLAIM_SIGNALS.filter((signal) => signal.pattern.test(sentence)).map((s) => s.id);
+  return { claimBearing: signals.length > 0, signals };
+}
+
+/**
  * Trace each sentence back to the approved fact it draws on.
  *
- * A sentence counts as grounded when it shares enough distinctive vocabulary
- * with an approved fact, or when it makes no factual assertion at all
- * (greetings, calls to action, transitions).
+ * Only claim-bearing sentences are required to cite evidence. A claim-bearing
+ * sentence is grounded when it shares enough distinctive vocabulary with an
+ * approved fact — the threshold is deliberately tolerant of paraphrase, because
+ * a live model rewrites facts in its own words rather than quoting them.
  */
 export function traceClaims(body: string, facts: ApprovedFact[]): ClaimTrace[] {
   const factTokens = facts.map((fact) => ({ fact, tokens: new Set(contentTokens(fact.claim)) }));
 
   return splitSentences(body).map((sentence) => {
-    const tokens = contentTokens(sentence);
+    const { claimBearing } = classifySentence(sentence);
 
-    if (!makesFactualAssertion(sentence)) {
+    if (!claimBearing) {
       return { sentence, evidenceId: null, evidence: null, supported: true };
     }
 
+    const tokens = contentTokens(sentence);
     let best: { fact: ApprovedFact; overlap: number } | null = null;
     for (const entry of factTokens) {
       const overlap = tokens.filter((token) => entry.tokens.has(token)).length;
       if (!best || overlap > best.overlap) best = { fact: entry.fact, overlap };
     }
 
-    const required = Math.max(2, Math.ceil(tokens.length * 0.2));
+    // Two distinctive shared terms is enough. A paraphrase of an approved fact
+    // keeps its nouns ("Duero", "oak", "guarantee") while rewording everything
+    // around them, so a proportional threshold would reject valid paraphrase.
+    const required = 2;
     if (best && best.overlap >= required) {
       return {
         sentence,
@@ -272,27 +351,6 @@ export function traceClaims(body: string, facts: ApprovedFact[]): ClaimTrace[] {
 
     return { sentence, evidenceId: null, evidence: null, supported: false };
   });
-}
-
-/**
- * Does a sentence assert something checkable?
- *
- * Sentences that are purely relational (greeting, invitation, sign-off) carry
- * no factual load and are not expected to cite evidence.
- */
-function makesFactualAssertion(sentence: string): boolean {
-  const lower = sentence.toLowerCase();
-
-  const nonAssertive = [
-    /^(?:hello|hi|dear|good (?:morning|afternoon|evening))\b/,
-    /^(?:explore|discover|browse|see|view|visit|book|find|shop|read)\b/,
-    /^(?:thank you|thanks)\b/,
-    /^(?:the casavida team|casavida)$/,
-  ];
-  if (nonAssertive.some((pattern) => pattern.test(lower))) return false;
-
-  // Very short fragments (CTAs, sign-offs) are not treated as claims.
-  return contentTokens(sentence).length >= 3;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -347,8 +405,25 @@ export function buildComplianceChecks(input: CheckInput): {
   const privacyHits = byCategory(['sensitive-trait-targeting']);
   const publishingHits = byCategory(['autonomous-publishing']);
 
-  const groundingStatus: CheckStatus =
-    groundingHits.some((h) => h.severity === 'fail') || unsupported.length > 2
+  /**
+   * Automated claim tracing only works on English.
+   *
+   * The approved-fact library is written in English, and both the claim
+   * signals and the vocabulary overlap used for tracing are English. On a
+   * Spanish or Arabic draft the tracer therefore produces meaningless output —
+   * Spanish raises false "unsupported" flags, and Arabic silently reports
+   * everything as clean because no English signal ever fires. A silent pass is
+   * the worse failure of the two, so non-English drafts never report a clean
+   * grounding result: the check is capped at a warning that names the
+   * limitation and hands verification to the native-speaker reviewer.
+   */
+  const tracingIsReliable = input.language === 'en';
+
+  const groundingStatus: CheckStatus = !tracingIsReliable
+    ? groundingHits.some((h) => h.severity === 'fail')
+      ? 'fail'
+      : 'warning'
+    : groundingHits.some((h) => h.severity === 'fail') || unsupported.length > 2
       ? 'fail'
       : groundingHits.length > 0 || unsupported.length > 0
         ? 'warning'
@@ -359,9 +434,16 @@ export function buildComplianceChecks(input: CheckInput): {
       id: 'factual-grounding',
       label: 'Factual grounding',
       status: groundingStatus,
-      detail:
-        groundingStatus === 'pass'
-          ? `All ${claimTrace.length} statements trace to an approved product fact or carry no factual claim.`
+      detail: !tracingIsReliable
+        ? [
+            `Automated claim tracing runs against an English approved-fact library and cannot verify ${input.language === 'es' ? 'Spanish' : 'Arabic'} copy.`,
+            'This check cannot pass automatically: the native-speaker reviewer must confirm every factual statement against the attached facts by hand before approving.',
+            groundingHits.length > 0
+              ? `Pattern checks still ran and detected: ${groundingHits.map((h) => h.label.toLowerCase()).join(', ')}.`
+              : 'Language-independent pattern checks (prices, stock, specifications) still ran and found nothing.',
+          ].join(' ')
+        : groundingStatus === 'pass'
+          ? `All ${claimTrace.length} statements either trace to an approved fact or make no verifiable claim.`
           : [
               unsupported.length > 0
                 ? `${unsupported.length} statement${unsupported.length === 1 ? '' : 's'} could not be traced to approved evidence.`

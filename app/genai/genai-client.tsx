@@ -9,6 +9,7 @@ import {
   CircleMinus,
   CircleX,
   Clock,
+  Cpu,
   FileText,
   History,
   Link2,
@@ -77,6 +78,7 @@ export function GenAiClient({ providerDescription }: { providerDescription: stri
   const [draft, setDraft] = useState<GenAiDraft | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [fallbackNote, setFallbackNote] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [editBody, setEditBody] = useState('');
@@ -104,9 +106,35 @@ export function GenAiClient({ providerDescription }: { providerDescription: stri
     },
   });
 
+  /**
+   * Validation failures used to be silent from the Generate button's point of
+   * view: the only feedback was a field error rendered far up a long scrolling
+   * form, so pressing Generate looked like it did nothing at all. Now the
+   * failure is announced, summarised next to the button, and the first invalid
+   * field is scrolled into view and focused.
+   */
+  const onInvalid = () => {
+    const messages = Object.values(form.formState.errors)
+      .map((entry) => (entry && 'message' in entry ? String(entry.message) : ''))
+      .filter(Boolean);
+
+    setValidationErrors(messages);
+    setError(null);
+
+    toast.error('The brief is not ready yet', {
+      description:
+        messages[0] ?? 'Some required fields are missing. Check the highlighted items above.',
+    });
+
+    const firstInvalid = document.querySelector<HTMLElement>('[data-invalid="true"], [aria-invalid="true"]');
+    firstInvalid?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    firstInvalid?.focus?.({ preventScroll: true });
+  };
+
   const generate = form.handleSubmit(async (values) => {
     setLoading(true);
     setError(null);
+    setValidationErrors([]);
     setFallbackNote(null);
     setEditing(false);
 
@@ -163,7 +191,7 @@ export function GenAiClient({ providerDescription }: { providerDescription: stri
     } finally {
       setLoading(false);
     }
-  });
+  }, onInvalid);
 
   const applyEdit = () => {
     if (!draft) return;
@@ -240,20 +268,49 @@ export function GenAiClient({ providerDescription }: { providerDescription: stri
   const overall = draft ? draftOverallStatus(draft) : null;
   const approval = draft ? canApprove(draft) : null;
 
+  // Layout note: plain `lg:grid-cols-3` + col-span rather than an arbitrary
+  // `grid-cols-[minmax(...)_...]` value. Tailwind did not emit the arbitrary
+  // class (commas inside `minmax()` within a class name), so the layout
+  // silently collapsed to one column and pushed the output panel below the
+  // fold — a failure with no error anywhere to point at it.
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+    <div className="grid gap-5 lg:grid-cols-3">
       {/* Brief */}
-      <Card className="h-fit xl:sticky xl:top-20">
+      <Card className="h-fit lg:col-span-1 lg:sticky lg:top-20">
         <CardHeader className="pb-3">
           <CardTitle>Content brief</CardTitle>
-          <p className="text-xs leading-relaxed text-muted-foreground">{providerDescription}</p>
+          <p className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
+            <Cpu className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-teal" aria-hidden="true" />
+            <span>{providerDescription}</span>
+          </p>
         </CardHeader>
         <CardContent>
           <FormProvider {...form}>
             <form onSubmit={generate} noValidate>
               <GenAiBriefForm prohibited={prohibited} onProhibitedChange={setProhibited} />
 
-              <Button type="submit" className="mt-5 w-full" disabled={loading}>
+              {/* Error summary sits with the button that triggered it, so the
+                  reason a click did nothing is never off-screen. */}
+              {validationErrors.length > 0 && (
+                <div
+                  role="alert"
+                  className="mt-4 rounded-lg border border-brand-risk/30 bg-brand-risk/5 p-3"
+                >
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-brand-risk">
+                    <CircleX className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    The brief is not ready yet
+                  </p>
+                  <ul className="mt-1.5 space-y-1">
+                    {validationErrors.map((message) => (
+                      <li key={message} className="text-xs leading-relaxed text-brand-risk">
+                        {message}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <Button type="submit" className="mt-4 w-full" disabled={loading} size="lg">
                 {loading ? (
                   <>
                     <Loader2 className="animate-spin" aria-hidden="true" />
@@ -276,7 +333,7 @@ export function GenAiClient({ providerDescription }: { providerDescription: stri
       </Card>
 
       {/* Output */}
-      <div className="min-w-0 space-y-4">
+      <div className="min-w-0 space-y-4 lg:col-span-2">
         {error && (
           <Card className="border-brand-risk/30 bg-brand-risk/5">
             <CardContent className="flex items-start gap-2.5 p-4">
@@ -300,15 +357,37 @@ export function GenAiClient({ providerDescription }: { providerDescription: stri
         )}
 
         {!draft && !loading && (
-          <Card>
-            <CardContent className="py-16 text-center">
-              <FileText className="mx-auto h-8 w-8 text-muted-foreground/50" aria-hidden="true" />
-              <p className="mt-4 text-sm font-medium text-brand-navy">No draft yet</p>
+          <Card className="border-dashed">
+            <CardContent className="px-6 py-14 text-center">
+              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-brand-navy/5">
+                <FileText className="h-6 w-6 text-brand-navy/60" aria-hidden="true" />
+              </span>
+              <p className="mt-4 text-base font-semibold text-brand-navy">No draft yet</p>
               <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-muted-foreground text-pretty">
-                Complete the brief and generate a draft. Every factual sentence will be traced back
-                to the approved facts you attached, and nine categories of prohibited claim are
-                checked before you see it.
+                Complete the brief on the left and generate a draft. Every factual sentence is
+                traced back to the approved facts you attached, and nine categories of prohibited
+                claim are checked before you ever see it.
               </p>
+
+              <ol className="mx-auto mt-6 grid max-w-lg gap-2.5 text-left sm:grid-cols-3">
+                {[
+                  { n: 1, t: 'Attach evidence', d: 'Pick the approved facts the copy may rely on.' },
+                  { n: 2, t: 'Generate', d: 'Draft and guardrails run in one step.' },
+                  { n: 3, t: 'Review', d: 'A named human approves or rejects.' },
+                ].map((step) => (
+                  <li key={step.n} className="rounded-lg border border-border bg-muted/30 p-3">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-teal text-[11px] font-semibold text-white">
+                      {step.n}
+                    </span>
+                    <span className="mt-2 block text-xs font-medium text-brand-navy">
+                      {step.t}
+                    </span>
+                    <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">
+                      {step.d}
+                    </span>
+                  </li>
+                ))}
+              </ol>
             </CardContent>
           </Card>
         )}
@@ -573,7 +652,7 @@ export function GenAiClient({ providerDescription }: { providerDescription: stri
                           </p>
                         ) : claim.supported ? (
                           <p className="mt-2 text-xs text-muted-foreground">
-                            No factual assertion — evidence not required.
+                            Brand voice — makes no verifiable claim, so no evidence is required.
                           </p>
                         ) : (
                           <p className="mt-2 flex items-start gap-1.5 text-xs font-medium leading-relaxed text-brand-risk">

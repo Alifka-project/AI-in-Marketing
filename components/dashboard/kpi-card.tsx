@@ -22,13 +22,16 @@ function ComparisonIcon({ tone, delta }: { tone: KpiComparison['tone']; delta: n
 
 export function KpiCard({ kpi, className }: { kpi: Kpi; className?: string }) {
   return (
-    <Card className={cn('flex flex-col justify-between p-4', className)}>
+    <Card className={cn('flex flex-col p-4', className)}>
       <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <h3 className="truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        {/* Labels wrap rather than truncate — "Segmentation silhouette score"
+            was being cut to "Segmentation silhouette …", which hides the one
+            word that identifies the metric. */}
+        <div className="flex min-w-0 items-start gap-1">
+          <h3 className="text-xs font-medium uppercase leading-snug tracking-wide text-muted-foreground">
             {kpi.label}
           </h3>
-          <InfoTip label={kpi.label} content={kpi.definition} />
+          <InfoTip label={kpi.label} content={kpi.definition} className="mt-px" />
         </div>
         {kpi.modelMetric && (
           <span
@@ -41,11 +44,13 @@ export function KpiCard({ kpi, className }: { kpi: Kpi; className?: string }) {
         )}
       </div>
 
-      <p className="tabular mt-2 text-2xl font-semibold leading-none tracking-tight text-brand-navy">
+      <p className="tabular mt-2.5 text-2xl font-semibold leading-none tracking-tight text-brand-navy">
         {formatKpiValue(kpi.value, kpi.format)}
       </p>
 
-      <dl className="mt-3 space-y-1">
+      {/* Comparisons pin to the bottom so cards with two and three of them
+          still line up across a row. */}
+      <dl className="mt-auto space-y-1 pt-3">
         {kpi.comparisons.map((comparison) => (
           <div key={comparison.label} className="flex items-center gap-1.5 text-xs">
             <ComparisonIcon tone={comparison.tone} delta={comparison.delta} />

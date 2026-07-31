@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildComplianceChecks,
+  classifySentence,
   detectCustomProhibitedClaims,
   detectProhibitedClaims,
   PROHIBITED_CLAIM_RULES,
@@ -154,6 +155,60 @@ describe('factual grounding', () => {
   });
 });
 
+describe('claim classification', () => {
+  it('treats brand-voice sentences as carrying no verifiable claim', () => {
+    // A live model writes connective prose like this constantly. Demanding a
+    // citation for it would flag every draft and bury the real problems.
+    const voice = [
+      'At CasaVida, we believe that your home should reflect your unique style and warmth.',
+      'We take pride in our commitment to doing things properly.',
+      'We are here to help you create a space that feels like home.',
+      'Take your time — there is no rush.',
+    ];
+    for (const sentence of voice) {
+      expect(classifySentence(sentence).claimBearing, sentence).toBe(false);
+    }
+  });
+
+  it('treats every category of verifiable claim as claim-bearing', () => {
+    const claims: Array<[string, string]> = [
+      ['a ten-year structural guarantee applies', 'quantity'],
+      ['returns are accepted within sixty days', 'quantity'],
+      ['the range is FSC-certified throughout', 'certification'],
+      ['made from solid European oak', 'material'],
+      ['standard delivery includes room-of-choice placement', 'commitment'],
+      ['the Duero range is available to order', 'product-range'],
+      ['every sofa is handwoven by artisans in the Pyrenees', 'provenance'],
+      ['these pieces are in stock now', 'availability'],
+    ];
+    for (const [sentence, expectedSignal] of claims) {
+      const result = classifySentence(sentence);
+      expect(result.claimBearing, sentence).toBe(true);
+      expect(result.signals, sentence).toContain(expectedSignal);
+    }
+  });
+
+  it('still flags an invented provenance claim as unsupported', () => {
+    // The regression that matters: plausible, checkable, entirely fabricated.
+    const trace = traceClaims(
+      'Every CasaVida sofa is handwoven by artisans in the Pyrenees using heritage techniques.',
+      facts,
+    );
+    expect(trace[0]!.supported).toBe(false);
+  });
+
+  it('accepts a paraphrase of an approved fact rather than demanding a quote', () => {
+    // Models reword facts instead of quoting them; a grounding check that only
+    // recognises verbatim text is useless against a real model.
+    const trace = traceClaims(
+      'Our Duero oak dining range is crafted from solid European oak and carries a ten-year structural guarantee.',
+      facts,
+    );
+    expect(trace[0]!.supported).toBe(true);
+    expect(trace[0]!.evidenceId).toBe('fact-oak-range');
+  });
+});
+
 describe('end-to-end draft checks', () => {
   const request: GenAiRequest = {
     country: 'ES',
@@ -283,6 +338,20 @@ describe('end-to-end draft checks', () => {
         'warning',
       );
     }
+  });
+
+  it('never reports a clean grounding result on a language it cannot trace', () => {
+    // The tracer is English-only. On Arabic no English claim signal fires, so a
+    // naive implementation reports "all clear" while having checked nothing —
+    // a silent false negative, and the most dangerous failure mode here.
+    for (const language of ['es', 'ar'] as const) {
+      const grounding = evaluate({ language }).checks.find((c) => c.id === 'factual-grounding')!;
+      expect(grounding.status, language).not.toBe('pass');
+      expect(grounding.detail, language).toMatch(/cannot verify|native-speaker reviewer/i);
+    }
+
+    // English is traced properly and can pass.
+    expect(evaluate().checks.find((c) => c.id === 'factual-grounding')!.status).toBe('pass');
   });
 
   it('warns when a brief supplies no approved facts at all', () => {

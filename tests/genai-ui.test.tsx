@@ -191,6 +191,64 @@ describe('GenAI content studio', () => {
     );
   });
 
+  it('explains why Generate did nothing when the brief is incomplete', async () => {
+    // Regression: an invalid brief used to fail silently from the button's
+    // point of view — the only feedback was a field error far up a long
+    // scrolling form, so the click looked like a dead button.
+    const user = userEvent.setup();
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    render(<GenAiClient providerDescription="Deterministic template engine." />);
+
+    // Clearing every approved fact makes the brief invalid.
+    const checked = screen
+      .getAllByRole('checkbox')
+      .filter((box) => box.getAttribute('data-state') === 'checked');
+    expect(checked.length).toBeGreaterThan(0);
+    for (const box of checked) {
+      await user.click(box);
+    }
+
+    await user.click(screen.getByRole('button', { name: /Generate draft/ }));
+
+    // No request is made, and the reason is stated next to the button.
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(await screen.findByText('The brief is not ready yet')).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/Attach at least one approved product fact/).length,
+    ).toBeGreaterThan(0);
+    expect(toasts.error).toHaveBeenCalledWith(
+      'The brief is not ready yet',
+      expect.objectContaining({
+        description: expect.stringContaining('approved product fact'),
+      }),
+    );
+  });
+
+  it('clears the validation summary once the brief is fixed', async () => {
+    const user = userEvent.setup();
+    mockDraftResponse(cleanDraft());
+    render(<GenAiClient providerDescription="Deterministic template engine." />);
+
+    const checked = screen
+      .getAllByRole('checkbox')
+      .filter((box) => box.getAttribute('data-state') === 'checked');
+    for (const box of checked) {
+      await user.click(box);
+    }
+    await user.click(screen.getByRole('button', { name: /Generate draft/ }));
+    await screen.findByText('The brief is not ready yet');
+
+    // Re-attach one fact and generate again.
+    await user.click(screen.getAllByRole('checkbox')[0]!);
+    await user.click(screen.getByRole('button', { name: /Generate draft/ }));
+
+    await waitFor(() =>
+      expect(screen.queryByText('The brief is not ready yet')).not.toBeInTheDocument(),
+    );
+    expect(await screen.findByText('Generated draft')).toBeInTheDocument();
+  });
+
   it('surfaces a generation failure without breaking the page', async () => {
     const user = userEvent.setup();
     vi.stubGlobal(

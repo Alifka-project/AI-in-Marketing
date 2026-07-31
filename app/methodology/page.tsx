@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/table';
 import { GainsChart } from '@/components/charts/gains-chart';
 import { SyntheticNotice } from '@/components/shared/synthetic-badge';
+import { FormulaBlock } from '@/components/shared/formula-block';
 import { MODEL_DIAGNOSTICS, impliedConfusionMatrix } from '@/lib/analytics/model';
 import { PORTFOLIO_CRITERIA } from '@/lib/analytics/portfolio';
 import { CLV_HORIZON_MONTHS, MONTHLY_DISCOUNT_RATE } from '@/lib/analytics/clv';
@@ -432,16 +433,14 @@ export default function MethodologyPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                <div className="scroll-x">
-                  <pre className="inline-block rounded-md bg-brand-navy px-4 py-3 font-mono text-xs leading-relaxed text-white">
+                <FormulaBlock multiline>
                     {`potentialClv     = Σ (basket × frequency ÷ 12) ÷ (1 + r)^m
                    for m = 1…${CLV_HORIZON_MONTHS},  r = ${MONTHLY_DISCOUNT_RATE}
 
 riskAdjustedClv  = potentialClv × (1 − churnProbability)
 
 valueAtRisk      = (potentialClv − riskAdjustedClv) × margin`}
-                  </pre>
-                </div>
+                </FormulaBlock>
                 <ul className="space-y-2 text-sm leading-relaxed text-muted-foreground">
                   <li className="text-pretty">
                     <span className="font-medium text-foreground">Potential CLV</span> is what a
@@ -472,8 +471,7 @@ valueAtRisk      = (potentialClv − riskAdjustedClv) × margin`}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                <div className="scroll-x">
-                  <pre className="inline-block rounded-md bg-brand-navy px-4 py-3 font-mono text-xs leading-relaxed text-white">
+                <FormulaBlock multiline>
                     {`incrementalRomi = (incrementalGrossMargin − cost) ÷ cost
 
 priorityScore   = 0.30 × businessImpact
@@ -482,8 +480,7 @@ priorityScore   = 0.30 × businessImpact
                 + 0.15 × feasibility
                 + 0.10 × learningSpeed
                 + 0.10 × ethicalSafety`}
-                  </pre>
-                </div>
+                </FormulaBlock>
 
                 <div>
                   <h3 className="text-sm font-semibold text-brand-navy">Experiment holdouts</h3>

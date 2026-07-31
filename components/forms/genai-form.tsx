@@ -2,6 +2,7 @@
 
 import { useFormContext } from 'react-hook-form';
 import { Plus, X } from 'lucide-react';
+import { toast } from 'sonner';
 
 import type { GenAiRequestInput } from '@/lib/validation/schemas';
 import { Badge } from '@/components/ui/badge';
@@ -18,6 +19,7 @@ import {
 } from '@/components/ui/select';
 import { InfoTip } from '@/components/shared/info-tip';
 import {
+  ALL_APPROVED_FACTS,
   APPROVED_PRODUCT_FACTS,
   APPROVED_SUSTAINABILITY_FACTS,
   CHANNELS,
@@ -90,19 +92,51 @@ export function GenAiBriefForm({
           Audience and objective
         </legend>
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        {/* Single column: this form now sits in a narrow side panel, where a
+            two-column grid wrapped labels and squeezed the selects. */}
+        <div className="grid gap-3">
           <div className="space-y-1.5">
             <Label htmlFor="genai-country">Market</Label>
             <Select
               value={country}
               onValueChange={(value) => {
-                form.setValue('country', value as GenAiRequestInput['country'], {
+                const nextCountry = value as GenAiRequestInput['country'];
+                form.setValue('country', nextCountry, { shouldValidate: true });
+
+                // Facts are market-scoped. Previously a market change cleared
+                // the whole selection, which silently emptied the brief and
+                // made the next Generate click fail for no visible reason.
+                // Keep everything still approved for the new market, drop only
+                // what is not, and say what was dropped.
+                const keep = (ids: string[]) =>
+                  ids.filter((id) => {
+                    const fact = ALL_APPROVED_FACTS.find((item) => item.id === id);
+                    return fact?.markets.includes(nextCountry);
+                  });
+
+                const currentFacts = form.getValues('approvedFactIds') ?? [];
+                const currentSustainability = form.getValues('sustainabilityFactIds') ?? [];
+                const keptFacts = keep(currentFacts);
+                const keptSustainability = keep(currentSustainability);
+
+                form.setValue('approvedFactIds', keptFacts, { shouldValidate: true });
+                form.setValue('sustainabilityFactIds', keptSustainability, {
                   shouldValidate: true,
                 });
-                // Facts are market-scoped, so a market change invalidates the
-                // current selection rather than silently carrying it over.
-                form.setValue('approvedFactIds', [], { shouldValidate: true });
-                form.setValue('sustainabilityFactIds', [], { shouldValidate: true });
+
+                const dropped =
+                  currentFacts.length -
+                  keptFacts.length +
+                  (currentSustainability.length - keptSustainability.length);
+
+                if (dropped > 0) {
+                  toast.info(
+                    `${dropped} claim${dropped === 1 ? '' : 's'} removed from the brief`,
+                    {
+                      description: `Not approved for ${nextCountry === 'ES' ? 'Spain' : 'the UAE'}. A claim verified for one market is not automatically usable in another.`,
+                    },
+                  );
+                }
               }}
             >
               <SelectTrigger id="genai-country">
