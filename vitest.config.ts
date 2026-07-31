@@ -17,6 +17,10 @@ export default defineConfig({
     setupFiles: ['tests/setup.ts'],
     globals: false,
     restoreMocks: true,
+    // Component suites drive real Radix portals; a contended CI runner needs
+    // more than the 5s default per test.
+    testTimeout: 20_000,
+    hookTimeout: 20_000,
   },
   resolve: {
     alias: {
